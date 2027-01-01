@@ -29,3 +29,9 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
       - run: node --test
+      - name: Check that a backup restores
+        run: |
+          node prisma/seed.js
+          npm run backup
+          psql "$DATABASE_URL" -c 'CREATE DATABASE outfit_restore'
+          TARGET_DATABASE_URL=postgres://postgres:postgres@localhost:5432/outfit_restore npm run restore -- backups/*.dump

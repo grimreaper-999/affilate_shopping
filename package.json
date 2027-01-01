@@ -13,7 +13,9 @@
     "test:db": "node --env-file=.env --test",
     "seed": "node --env-file=.env prisma/seed.js",
     "set-admin": "node --env-file=.env scripts/set-admin.js",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "backup": "bash scripts/backup.sh",
+    "restore": "bash scripts/restore.sh"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

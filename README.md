@@ -25,6 +25,9 @@
 | GET | /api/admin/products/hidden | List hidden products (admin) |
 | POST | /api/admin/retailers, /api/admin/products, /api/admin/offers | Admin sign-in |
 
+## Backups
+See [Documentation/BACKUPS.md](Documentation/BACKUPS.md).
+
 ## Monitoring
 See [Documentation/MONITORING.md](Documentation/MONITORING.md).
 
