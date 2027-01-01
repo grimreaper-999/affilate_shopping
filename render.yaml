@@ -1,0 +1,32 @@
+# Render Blueprint: in the dashboard choose New > Blueprint and pick this repository.
+databases:
+  - name: outfit-db
+    plan: free # expires 30 days after creation
+    region: singapore
+    postgresMajorVersion: "16" # same as the tests
+
+services:
+  - type: web
+    name: outfit-api
+    runtime: node
+    plan: free
+    region: singapore
+    # dev dependencies are needed for the Prisma command-line tool
+    buildCommand: npm ci --include=dev
+    # Free services have no pre-deploy step, so migrations run before the server starts
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass # deploy only when the GitHub tests pass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: outfit-db
+          property: connectionString
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: TRUST_PROXY
+        value: "1" # check after the first deploy, see Documentation/DEPLOY.md

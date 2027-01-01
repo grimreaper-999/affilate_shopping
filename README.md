@@ -25,6 +25,9 @@
 | GET | /api/admin/products/hidden | List hidden products (admin) |
 | POST | /api/admin/retailers, /api/admin/products, /api/admin/offers | Admin sign-in |
 
+## Deploy
+See [Documentation/DEPLOY.md](Documentation/DEPLOY.md).
+
 ## Not built yet
 Real AI provider, image storage, retailer feed import, deleting products.
 
