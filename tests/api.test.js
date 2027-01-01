@@ -11,14 +11,15 @@ let prisma, firebase, server, base, retailer, product, offer, outfitId;
 // In tests the bearer token is used as the Firebase user ID
 const alice = `${tag}-alice`;
 const bob = `${tag}-bob`;
+const admin = `${tag}-admin`;
 
-async function call(method, path, body, user = alice) {
+// Admin paths are called as the admin unless a user is given
+async function call(method, path, body, user = path.startsWith('/admin') ? admin : alice) {
   const res = await fetch(base + path, {
     method,
     redirect: 'manual',
     headers: {
       'content-type': 'application/json',
-      'x-admin-key': 'test-key',
       ...(user && { authorization: `Bearer ${user}` }),
     },
     body: body && JSON.stringify(body),
@@ -30,11 +31,11 @@ async function call(method, path, body, user = alice) {
 before(async () => {
   if (skip) return;
   process.env.DATABASE_URL = url;
-  process.env.ADMIN_API_KEY = 'test-key';
   ({ prisma } = await import('../src/config/db.js'));
   const { app } = await import('../src/app.js');
   ({ firebase } = await import('../src/services/firebase.js'));
   firebase.verify = async (token) => ({ uid: token, email: 'same@example.com' });
+  await prisma.user.create({ data: { firebaseUid: admin, role: 'ADMIN' } });
   server = app.listen(0);
   base = `http://localhost:${server.address().port}/api`;
 });
@@ -42,7 +43,7 @@ before(async () => {
 // Removes only what this run created
 after(async () => {
   if (skip) return;
-  await prisma.user.deleteMany({ where: { firebaseUid: { in: [alice, bob] } } }); // also deletes their outfits
+  await prisma.user.deleteMany({ where: { firebaseUid: { in: [alice, bob, admin] } } }); // also deletes their outfits
   if (product) await prisma.product.delete({ where: { id: product.id } });
   if (retailer) await prisma.retailer.delete({ where: { id: retailer.id } });
   await prisma.$disconnect();
@@ -189,4 +190,17 @@ test('people see and edit only their own outfits', { skip }, async () => {
   for (const [method, url] of [['GET', '/outfits'], ['POST', '/outfits'], ['GET', path], ['PATCH', path]]) {
     assert.equal((await call(method, url, undefined, null)).status, 401, `${method} ${url}`);
   }
+});
+
+test('only admins can use admin endpoints', { skip }, async () => {
+  for (const [method, url] of [
+    ['POST', '/admin/retailers'], ['POST', '/admin/products'], ['POST', '/admin/offers'],
+    ['PATCH', '/admin/products/1'], ['PATCH', '/admin/offers/1'], ['GET', '/admin/products/hidden'],
+  ]) {
+    assert.equal((await call(method, url, undefined, null)).status, 401, `${method} ${url}`);
+    assert.equal((await call(method, url, undefined, alice)).status, 403, `${method} ${url}`);
+  }
+
+  await prisma.user.update({ where: { firebaseUid: admin }, data: { role: 'USER' } });
+  assert.equal((await call('GET', '/admin/products/hidden')).status, 403);
 });

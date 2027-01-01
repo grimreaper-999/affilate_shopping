@@ -1,10 +1,8 @@
-import { timingSafeEqual } from 'node:crypto';
-import { env } from '../config/env.js';
+import { requireUser } from './auth.js';
 import { HttpError } from './error.js';
 
-export function adminAuth(req, res, next) {
-  const given = Buffer.from(req.get('x-admin-key') || '');
-  const expected = Buffer.from(env.adminApiKey || '');
-  const ok = expected.length > 0 && given.length === expected.length && timingSafeEqual(given, expected);
-  next(ok ? undefined : new HttpError(401, 'Unauthorized'));
+// The role is read from the database on each request, so removing it takes effect at once
+function requireAdmin(req, res, next) {
+  next(req.user.role === 'ADMIN' ? undefined : new HttpError(403, 'Admins only'));
 }
+export const adminAuth = [requireUser, requireAdmin];

@@ -3,9 +3,9 @@
 Base URL in development: `http://localhost:4000`. Requests and responses are JSON unless noted.
 
 - **CORS:** only `CORS_ORIGIN` is allowed (default `http://localhost:5173`).
-- **Errors:** `{ "error": "message" }` with status 400, 401, 404, 409, 413 (JSON body over 100 KB), 429 or 500.
+- **Errors:** `{ "error": "message" }` with status 400, 401, 403, 404, 409, 413 (JSON body over 100 KB), 429 or 500.
 - **Sign-in:** outfit endpoints need `Authorization: Bearer <Firebase ID token>` (see Sign-in below).
-- **Admin:** `/api/admin/*` needs the header `x-admin-key`. Never put this key in public frontend code.
+- **Admin:** `/api/admin/*` needs sign-in by a user with the `ADMIN` role, sent the same way. Other users get 403. See Admin below.
 - **Prices** come back as strings (`"499"`), but are sent as numbers.
 - `GET /health` returns `{ "status": "ok" }`.
 
@@ -110,6 +110,12 @@ POST, GET by ID and PATCH return:
 
 ## Admin
 
+To make someone an admin, copy their User UID from Firebase console > Authentication > Users and run this on the server:
+
+```bash
+npm run set-admin -- <uid>            # add --remove to take the role away
+```
+
 | Endpoint | Required fields | Optional fields |
 |---|---|---|
 | POST /api/admin/retailers | `name` | `websiteUrl` |
@@ -123,7 +129,7 @@ URLs must start with `https://`. `price` is a number of at least 0.01. POST retu
 
 ### Admin examples
 
-Every request below needs `x-admin-key`.
+Every request below needs an admin's ID token.
 
 **POST /api/admin/retailers** → 201 (in each pair, the first object is the request and the second the response)
 
