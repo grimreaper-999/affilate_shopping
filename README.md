@@ -19,3 +19,9 @@
 
 ## Not built yet
 User accounts, real AI provider, image storage, retailer feed import, editing and deleting products.
+
+## Sample data and tests
+- `npm run seed` adds demo products to the database in `DATABASE_URL`.
+- `npm test` skips the database tests.
+- `npm run test:db` runs all tests. First create the test database:
+  `createdb outfit_test`, then run `npx prisma migrate deploy` with `DATABASE_URL` set to it.

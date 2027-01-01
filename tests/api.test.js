@@ -1,0 +1,82 @@
+// Runs only when TEST_DATABASE_URL points to a migrated test database
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+const url = process.env.TEST_DATABASE_URL;
+const skip = url ? false : 'TEST_DATABASE_URL is not set';
+const tag = `test-${randomUUID()}`;
+let prisma, server, base, retailer, product, offer, outfitId;
+
+async function call(method, path, body) {
+  const res = await fetch(base + path, {
+    method,
+    redirect: 'manual',
+    headers: { 'content-type': 'application/json', 'x-admin-key': 'test-key' },
+    body: body && JSON.stringify(body),
+  });
+  const isJson = res.headers.get('content-type')?.includes('json');
+  return { status: res.status, location: res.headers.get('location'), body: isJson ? await res.json() : null };
+}
+
+before(async () => {
+  if (skip) return;
+  process.env.DATABASE_URL = url;
+  process.env.ADMIN_API_KEY = 'test-key';
+  ({ prisma } = await import('../src/config/db.js'));
+  const { app } = await import('../src/app.js');
+  server = app.listen(0);
+  base = `http://localhost:${server.address().port}/api`;
+});
+
+// Removes only what this run created
+after(async () => {
+  if (skip) return;
+  if (outfitId) await prisma.outfit.delete({ where: { id: outfitId } });
+  if (product) await prisma.product.delete({ where: { id: product.id } });
+  if (retailer) await prisma.retailer.delete({ where: { id: retailer.id } });
+  await prisma.$disconnect();
+  server.close();
+});
+
+test('admin creates retailer, product and offer', { skip }, async () => {
+  const r = await call('POST', '/admin/retailers', { name: tag });
+  assert.equal(r.status, 201);
+  retailer = r.body;
+  assert.equal((await call('POST', '/admin/retailers', { name: tag })).status, 409);
+
+  const p = await call('POST', '/admin/products', { title: tag, category: 'men' });
+  assert.equal(p.status, 201);
+  product = p.body;
+
+  const data = { productId: product.id, retailerId: retailer.id, price: 499, affiliateUrl: 'https://example.com/x' };
+  const o = await call('POST', '/admin/offers', data);
+  assert.equal(o.status, 201);
+  offer = o.body;
+  assert.equal((await call('POST', '/admin/offers', { ...data, affiliateUrl: 'http://example.com' })).status, 400);
+});
+
+test('search and price comparison', { skip }, async () => {
+  const found = await call('GET', `/products?q=${tag.toUpperCase()}`);
+  assert.deepEqual(found.body.map((p) => p.id), [product.id]);
+
+  const details = await call('GET', `/products/${product.id}`);
+  assert.equal(details.body.offers[0].retailer, tag);
+  assert.equal(details.body.offers[0].affiliateUrl, undefined);
+  assert.equal((await call('GET', '/products/abc')).status, 400);
+});
+
+test('outfit removes repeated products', { skip }, async () => {
+  const created = await call('POST', '/outfits', { name: tag, productIds: [product.id, product.id] });
+  assert.equal(created.status, 201);
+  outfitId = created.body.id;
+  const saved = await call('GET', `/outfits/${outfitId}`);
+  assert.equal(saved.body.items.length, 1);
+});
+
+test('affiliate redirect records the click', { skip }, async () => {
+  const res = await call('GET', `/out/${offer.id}?campaign=${tag}`);
+  assert.equal(res.status, 302);
+  assert.equal(res.location, 'https://example.com/x');
+  assert.equal(await prisma.click.count({ where: { offerId: offer.id, campaign: tag } }), 1);
+});
