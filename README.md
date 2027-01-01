@@ -2,7 +2,7 @@
 
 ## Run
 1. `npm install`
-2. `cp .env.example .env` and edit the values
+2. `cp .env.example .env` and edit the values, including `FIREBASE_PROJECT_ID`
 3. `createdb outfit_db && npx prisma migrate deploy`
 4. `npm run dev` (test with `npm test`)
 
@@ -13,9 +13,10 @@
 | GET | /api/categories, /api/brands | Lists of names for filter menus |
 | GET | /api/retailers | Retailers with id and name |
 | GET | /api/products/:id | Details and price comparison |
-| POST | /api/outfits | Save outfit: name, productIds |
-| PATCH | /api/outfits/:id | Change name and/or productIds (the new list, in order) |
-| GET | /api/outfits/:id | View outfit |
+| GET | /api/outfits | Your outfits (sign-in) |
+| POST | /api/outfits | Save outfit: name, productIds (sign-in) |
+| PATCH | /api/outfits/:id | Change name and/or productIds, in order (owner) |
+| GET | /api/outfits/:id | View outfit (owner) |
 | POST | /api/try-on | Form data: photo, productId, consent=true (mock) |
 | GET | /api/out/:offerId | Track click and redirect |
 | PATCH | /api/admin/products/:id | Edit title, brand, category, imageUrl, hidden (needs x-admin-key) |
@@ -24,7 +25,7 @@
 | POST | /api/admin/retailers, /api/admin/products, /api/admin/offers | Needs x-admin-key header |
 
 ## Not built yet
-User accounts, real AI provider, image storage, retailer feed import, deleting products.
+Admin sign-in (the shared key is still used), real AI provider, image storage, retailer feed import, deleting products.
 
 ## Sample data and tests
 - `npm run seed` adds demo products to the database in `DATABASE_URL`.

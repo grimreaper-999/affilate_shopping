@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { app } from '../src/app.js';
+
+process.env.FIREBASE_PROJECT_ID ??= 'demo-project';
+const { app } = await import('../src/app.js');
 
 test('health check and admin protection', async (t) => {
   const server = app.listen(0);
@@ -8,6 +10,14 @@ test('health check and admin protection', async (t) => {
   const base = `http://localhost:${server.address().port}`;
   assert.equal((await fetch(`${base}/health`)).status, 200);
   assert.equal((await fetch(`${base}/api/admin/products`, { method: 'POST' })).status, 401);
+});
+
+test('a token that is not from Firebase is rejected', async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const url = `http://localhost:${server.address().port}/api/outfits`;
+  const res = await fetch(url, { headers: { authorization: 'Bearer not-a-token' } });
+  assert.equal(res.status, 401);
 });
 
 test('try-on rate limit replies with JSON', async (t) => {

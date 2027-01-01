@@ -23,7 +23,7 @@ erDiagram
 
 | Table | Purpose | Fields |
 |---|---|---|
-| User | Accounts (not used by the API yet) | id (UUID), email (unique), name?, role, createdAt |
+| User | Accounts, created on first signed-in request | id (UUID), firebaseUid (unique), email?, name?, role, createdAt |
 | Retailer | Stores that sell products | id, name (unique), websiteUrl? |
 | Product | One item, independent of store | id, title, brand?, category, imageUrl?, hidden (default false), createdAt |
 | Offer | A retailer's price for a product | id, productId, retailerId, price (10,2), currency (default INR), inStock (default true), affiliateUrl, updatedAt |

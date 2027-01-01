@@ -4,6 +4,7 @@ Base URL in development: `http://localhost:4000`. Requests and responses are JSO
 
 - **CORS:** only `CORS_ORIGIN` is allowed (default `http://localhost:5173`).
 - **Errors:** `{ "error": "message" }` with status 400, 401, 404, 409, 413 (JSON body over 100 KB), 429 or 500.
+- **Sign-in:** outfit endpoints need `Authorization: Bearer <Firebase ID token>` (see Sign-in below).
 - **Admin:** `/api/admin/*` needs the header `x-admin-key`. Never put this key in public frontend code.
 - **Prices** come back as strings (`"499"`), but are sent as numbers.
 - `GET /health` returns `{ "status": "ok" }`.
@@ -49,21 +50,47 @@ The product fields above, plus `offers`, cheapest first. Returns 404 if missing 
 
 Records the click and redirects (302) to the retailer. Use it as a normal link, not with `fetch`. Optional `campaign` (first 100 characters are kept).
 
+## Sign-in
+
+The frontend signs people in with the [Firebase web SDK](https://firebase.google.com/docs/auth/web/start) (`npm install firebase`). Enable a provider under Authentication > Sign-in method in the Firebase console. The backend's `FIREBASE_PROJECT_ID` must be the same project.
+
+```js
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+
+const auth = getAuth(initializeApp(firebaseConfig)); // from Project settings > Your apps
+
+export const signIn = () => signInWithPopup(auth, new GoogleAuthProvider());
+export const logOut = () => signOut(auth);
+
+// Use instead of fetch for endpoints that need sign-in
+export async function apiFetch(path, options = {}) {
+  await auth.authStateReady();
+  if (!auth.currentUser) throw new Error('Sign in first');
+  const token = await auth.currentUser.getIdToken(); // refreshed automatically
+  const headers = { ...options.headers, Authorization: `Bearer ${token}` };
+  return fetch(`http://localhost:4000${path}`, { ...options, headers });
+}
+```
+
+A missing, invalid or expired token returns 401.
+
 ## Outfits
 
 | Endpoint | Body | Success |
 |---|---|---|
+| GET /api/outfits | none | 200, a list of your outfits, newest first |
 | POST /api/outfits | `{ "name": "Weekend", "productIds": [8, 7] }` | 201 |
 | GET /api/outfits/:id | none | 200 |
 | PATCH /api/outfits/:id | `name`, `productIds`, or both | 200 |
 
-`name` is 1-100 characters. Send 1-10 different products; repeats are removed. On PATCH, `productIds` replaces the whole list, in order. There is no ownership check yet.
+`name` is 1-100 characters. Send 1-10 different products; repeats are removed. On PATCH, `productIds` replaces the whole list, in order. All four need sign-in. You only see your own outfits; someone else's returns 404.
 
-All three return:
+POST, GET by ID and PATCH return:
 
 ```json
 {
-  "id": "<uuid>", "userId": null, "name": "Weekend", "createdAt": "<date>",
+  "id": "<uuid>", "userId": "<uuid>", "name": "Weekend", "createdAt": "<date>",
   "items": [
     { "outfitId": "<uuid>", "productId": 8, "position": 0, "product": { "id": 8, "title": "Canvas Tote Bag" } }
   ]

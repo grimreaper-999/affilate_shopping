@@ -6,6 +6,7 @@ import * as outfits from '../controllers/outfit.controller.js';
 import * as affiliate from '../controllers/affiliate.controller.js';
 import * as tryOn from '../controllers/tryon.controller.js';
 import * as admin from '../controllers/admin.controller.js';
+import { requireUser } from '../middleware/auth.js';
 import { adminAuth } from '../middleware/adminAuth.js';
 import { uploadPhoto } from '../middleware/upload.js';
 
@@ -17,9 +18,10 @@ router.get('/brands', lists.brands);
 router.get('/retailers', lists.retailers);
 router.get('/products', products.search);
 router.get('/products/:id', products.getOne); // includes price comparison
-router.post('/outfits', outfits.create);
-router.get('/outfits/:id', outfits.getOne);
-router.patch('/outfits/:id', outfits.update);
+router.get('/outfits', requireUser, outfits.list);
+router.post('/outfits', requireUser, outfits.create);
+router.get('/outfits/:id', requireUser, outfits.getOne);
+router.patch('/outfits/:id', requireUser, outfits.update);
 router.post('/try-on', tryOnLimit, uploadPhoto, tryOn.create);
 router.get('/out/:offerId', affiliate.redirect);
 router.post('/admin/retailers', adminAuth, admin.createRetailer);

@@ -20,10 +20,15 @@ async function buildItems(productIds) {
 export async function create(req, res) {
   const { name, productIds } = req.body ?? {};
   const outfit = await prisma.outfit.create({
-    data: { name: text(name, 'name', 100), items: { create: await buildItems(productIds) } },
+    data: { userId: req.user.id, name: text(name, 'name', 100), items: { create: await buildItems(productIds) } },
     include: withItems,
   });
   res.status(201).json(outfit);
+}
+
+// The signed-in user's outfits, newest first
+export async function list(req, res) {
+  res.json(await prisma.outfit.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, include: withItems }));
 }
 
 // Sending productIds replaces the whole list, which covers replace, remove and reorder
@@ -35,12 +40,14 @@ export async function update(req, res) {
   if (productIds !== undefined) data.items = { deleteMany: {}, create: await buildItems(productIds) };
   if (!Object.keys(data).length) throw new HttpError(400, 'Nothing to update');
 
-  res.json(await prisma.outfit.update({ where: { id: req.params.id }, data, include: withItems }));
+  // Someone else's outfit is reported as not found
+  const where = { id: req.params.id, userId: req.user.id };
+  res.json(await prisma.outfit.update({ where, data, include: withItems }));
 }
 
 export async function getOne(req, res) {
   if (!UUID.test(req.params.id)) throw new HttpError(400, 'Invalid outfit id');
-  const outfit = await prisma.outfit.findUnique({ where: { id: req.params.id }, include: withItems });
+  const outfit = await prisma.outfit.findUnique({ where: { id: req.params.id, userId: req.user.id }, include: withItems });
   if (!outfit) throw new HttpError(404, 'Outfit not found');
   res.json(outfit);
 }

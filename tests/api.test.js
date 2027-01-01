@@ -6,13 +6,21 @@ import { randomUUID } from 'node:crypto';
 const url = process.env.TEST_DATABASE_URL;
 const skip = url ? false : 'TEST_DATABASE_URL is not set';
 const tag = `test-${randomUUID()}`;
-let prisma, server, base, retailer, product, offer, outfitId;
+let prisma, firebase, server, base, retailer, product, offer, outfitId;
 
-async function call(method, path, body) {
+// In tests the bearer token is used as the Firebase user ID
+const alice = `${tag}-alice`;
+const bob = `${tag}-bob`;
+
+async function call(method, path, body, user = alice) {
   const res = await fetch(base + path, {
     method,
     redirect: 'manual',
-    headers: { 'content-type': 'application/json', 'x-admin-key': 'test-key' },
+    headers: {
+      'content-type': 'application/json',
+      'x-admin-key': 'test-key',
+      ...(user && { authorization: `Bearer ${user}` }),
+    },
     body: body && JSON.stringify(body),
   });
   const isJson = res.headers.get('content-type')?.includes('json');
@@ -25,6 +33,8 @@ before(async () => {
   process.env.ADMIN_API_KEY = 'test-key';
   ({ prisma } = await import('../src/config/db.js'));
   const { app } = await import('../src/app.js');
+  ({ firebase } = await import('../src/services/firebase.js'));
+  firebase.verify = async (token) => ({ uid: token, email: 'same@example.com' });
   server = app.listen(0);
   base = `http://localhost:${server.address().port}/api`;
 });
@@ -32,7 +42,7 @@ before(async () => {
 // Removes only what this run created
 after(async () => {
   if (skip) return;
-  if (outfitId) await prisma.outfit.delete({ where: { id: outfitId } });
+  await prisma.user.deleteMany({ where: { firebaseUid: { in: [alice, bob] } } }); // also deletes their outfits
   if (product) await prisma.product.delete({ where: { id: product.id } });
   if (retailer) await prisma.retailer.delete({ where: { id: retailer.id } });
   await prisma.$disconnect();
@@ -163,5 +173,20 @@ test('outfit can be edited', { skip }, async () => {
     assert.deepEqual(order(await call('GET', path)), [b, a]);
   } finally {
     await prisma.product.deleteMany({ where: { id: { in: extra } } });
+  }
+});
+
+test('people see and edit only their own outfits', { skip }, async () => {
+  const path = `/outfits/${outfitId}`;
+  assert.equal((await call('GET', path, undefined, bob)).status, 404);
+  assert.equal((await call('PATCH', path, { name: 'taken' }, bob)).status, 404);
+  assert.deepEqual((await call('GET', '/outfits', undefined, bob)).body, []);
+
+  const mine = (await call('GET', '/outfits')).body;
+  assert.deepEqual(mine.map((o) => o.id), [outfitId]);
+  assert.notEqual(mine[0].name, 'taken');
+
+  for (const [method, url] of [['GET', '/outfits'], ['POST', '/outfits'], ['GET', path], ['PATCH', path]]) {
+    assert.equal((await call(method, url, undefined, null)).status, 401, `${method} ${url}`);
   }
 });
