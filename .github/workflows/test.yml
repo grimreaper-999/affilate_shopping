@@ -29,6 +29,9 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
       - run: node --test
+      - name: Check that the frontend builds
+        run: npm ci && npm run build
+        working-directory: web
       - name: Check that a backup restores
         run: |
           node prisma/seed.js

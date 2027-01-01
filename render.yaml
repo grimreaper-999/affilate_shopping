@@ -32,3 +32,15 @@ services:
         sync: false
       - key: TRUST_PROXY
         value: "1" # check after the first deploy, see Documentation/DEPLOY.md
+
+  # Static sites are free on Render and do not sleep
+  - type: web
+    name: outfit-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_API_URL
+        value: https://outfit-api-uy03.onrender.com

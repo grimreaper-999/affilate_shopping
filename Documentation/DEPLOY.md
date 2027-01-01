@@ -8,6 +8,16 @@
    - `CORS_ORIGIN`: the frontend's address with no trailing slash, `http://localhost:5173` until the frontend is deployed
 4. When it finishes, open `https://<your-service>.onrender.com/health`. It returns `{"status":"ok"}`.
 
+## Frontend
+`render.yaml` also defines `outfit-web`, a free static site built from `web/`.
+
+1. In Render, open the Blueprint and choose Manual Sync, then apply the new service.
+2. Copy the site's address from the `outfit-web` page.
+3. On `outfit-api` > Environment, set `CORS_ORIGIN` to that address, with no trailing slash.
+4. In Firebase console > Authentication > Settings > Authorized domains, add the site's host name (without `https://`).
+
+Only one `CORS_ORIGIN` is allowed, so a frontend run on your computer can no longer call the live API. Point it at a local API with `VITE_API_URL`.
+
 ## Demo data and your admin account
 Free services have no shell, so run these on your computer. Copy the **External Database URL** from the database page and add `?sslmode=require`. Treat it like a password.
 
