@@ -117,3 +117,22 @@ test('admin edits and hides a product', { skip }, async () => {
   assert.equal((await call('POST', '/outfits', { name: tag, productIds: [product.id] })).status, 400);
   assert.ok((await call('GET', '/admin/products/hidden')).body.some((p) => p.id === product.id));
 });
+
+test('bad input returns 400', { skip }, async () => {
+  const offerData = { productId: 1, retailerId: 1, price: 5, affiliateUrl: 'https://example.com' };
+  const cases = [
+    ['/admin/retailers', { name: 123 }],
+    ['/admin/retailers', { name: 'x', websiteUrl: 'javascript:alert(1)' }],
+    ['/admin/products', { title: { a: 1 }, category: 'men' }],
+    ['/admin/products', { title: 'x'.repeat(201), category: 'men' }],
+    ['/admin/products', { title: 'a\0b', category: 'men' }],
+    ['/admin/offers', { ...offerData, price: '5' }],
+    ['/admin/offers', { ...offerData, productId: true }],
+    ['/outfits', { name: 'x'.repeat(101), productIds: [1] }],
+    ['/outfits', { name: 'x', productIds: [[1]] }],
+  ];
+  for (const [path, body] of cases) {
+    assert.equal((await call('POST', path, body)).status, 400, `${path} ${JSON.stringify(body)}`);
+  }
+  assert.equal((await call('GET', '/products?q=%00')).status, 400);
+});

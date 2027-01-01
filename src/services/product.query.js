@@ -4,7 +4,7 @@ import { HttpError } from '../middleware/error.js';
 function text(query, name) {
   const value = query[name];
   if (value === undefined || value === '') return undefined;
-  if (typeof value !== 'string' || value.length > 100) throw new HttpError(400, `Invalid ${name}`);
+  if (typeof value !== 'string' || value.length > 100 || value.includes('\0')) throw new HttpError(400, `Invalid ${name}`);
   return value;
 }
 

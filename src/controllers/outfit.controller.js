@@ -1,5 +1,6 @@
 import { prisma } from '../config/db.js';
 import { HttpError } from '../middleware/error.js';
+import { text } from '../services/admin.input.js';
 import { toId } from '../services/validate.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -7,8 +8,8 @@ const withItems = { items: { orderBy: { position: 'asc' }, where: { product: { h
 
 export async function create(req, res) {
   const { name, productIds } = req.body ?? {};
-  if (typeof name !== 'string' || !name.trim() || !Array.isArray(productIds))
-    throw new HttpError(400, 'name and productIds are required');
+  const outfitName = text(name, 'name', 100);
+  if (!Array.isArray(productIds)) throw new HttpError(400, 'productIds must be a list');
   const ids = [...new Set(productIds.map(toId))];
   if (!ids.length || ids.length > 10) throw new HttpError(400, 'Choose 1-10 products');
 
@@ -17,7 +18,7 @@ export async function create(req, res) {
 
   const outfit = await prisma.outfit.create({
     data: {
-      name: name.trim(),
+      name: outfitName,
       items: { create: ids.map((productId, position) => ({ productId, position })) },
     },
     include: withItems,

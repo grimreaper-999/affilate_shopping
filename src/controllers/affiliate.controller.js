@@ -7,7 +7,7 @@ export async function redirect(req, res) {
   const id = toId(req.params.offerId);
   const offer = await prisma.offer.findFirst({ where: { id, product: { hidden: false } }, select: { affiliateUrl: true } });
   if (!offer) throw new HttpError(404, 'Offer not found');
-  const campaign = typeof req.query.campaign === 'string' ? req.query.campaign : null;
+  const campaign = typeof req.query.campaign === 'string' ? req.query.campaign.replaceAll('\0', '').slice(0, 100) : null;
   await prisma.click.create({ data: { offerId: id, campaign } });
   res.redirect(302, offer.affiliateUrl);
 }
