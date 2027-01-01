@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@layer base {
+  input, select, button { @apply rounded border border-slate-500 px-3 py-2; }
+  button { @apply cursor-pointer disabled:opacity-40; }
+  h1 { @apply my-3 text-2xl font-bold; }
+  :root { color-scheme: light dark; }
+}

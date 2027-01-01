@@ -14,11 +14,23 @@ export async function search({ q, category, brand, retailer, minPrice, maxPrice,
   if (minPrice !== undefined || maxPrice !== undefined) offer.price = { gte: minPrice, lte: maxPrice };
   if (Object.keys(offer).length) where.offers = { some: offer };
 
-  const [items, total] = await prisma.$transaction([
-    prisma.product.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * limit, take: limit }),
+   const [items, total] = await prisma.$transaction([
+    prisma.product.findMany({
+      where, orderBy: { id: 'desc' }, skip: (page - 1) * limit, take: limit,
+      // Cheapest matching offer, in stock first
+      include: {
+        offers: {
+          where: offer, orderBy: [{ inStock: 'desc' }, { price: 'asc' }], take: 1,
+          select: { price: true, currency: true, retailer: { select: { name: true } } },
+        },
+      },
+    }),
     prisma.product.count({ where }),
   ]);
-  return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+  const cards = items.map(({ offers: [best], ...p }) => ({
+    ...p, lowestPrice: best?.price ?? null, currency: best?.currency ?? null, retailer: best?.retailer.name ?? null,
+  }));
+  return { items: cards, page, limit, total, totalPages: Math.ceil(total / limit) };
 }
 
 export async function findWithOffers(id) {
