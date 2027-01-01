@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outfit Rail</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#161a26);--card:light-dark(#fff,#212739);--ink:light-dark(#1d2340,#eef1f6);--accent:light-dark(#b4235a,#ff8ab5)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font:700 2rem Georgia,serif;margin:0}
+input,select,button{font:inherit;padding:8px 12px;border:1px solid var(--ink);border-radius:4px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}
+#filters{display:flex;flex-wrap:wrap;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;margin:16px 0}
+article{background:var(--card);padding:12px;border-top:4px solid var(--accent)}
+article img{width:100%;aspect-ratio:3/4;object-fit:cover}
+article button{margin:4px 4px 0 0}
+a{color:var(--accent)}
+</style>
+<header><h1>Outfit Rail</h1><button id="auth">Sign in</button></header>
+<main>
+<form id="filters">
+<input name="q" placeholder="Search title or brand" aria-label="Search">
+<select name="category" aria-label="Category"><option value="">All categories</option></select>
+<select name="brand" aria-label="Brand"><option value="">All brands</option></select>
+<select name="retailer" aria-label="Retailer"><option value="">All retailers</option></select>
+<input name="minPrice" type="number" min="0" placeholder="Min price" aria-label="Minimum price">
+<input name="maxPrice" type="number" min="0" placeholder="Max price" aria-label="Maximum price">
+<button>Search</button>
+</form>
+<p id="msg" role="status"></p>
+<div id="products" class="grid"></div>
+<button id="prev">Previous</button> <span id="page"></span> <button id="next">Next</button>
+<h2>New outfit</h2>
+<ul id="picked"></ul>
+<form id="save"><input name="name" required maxlength="100" placeholder="Outfit name" aria-label="Outfit name"> <button>Save outfit</button></form>
+<h2>Saved outfits</h2>
+<ul id="outfits"><li>Sign in to see your outfits.</li></ul>
+</main>
+<script type="module" src="app.js"></script>
