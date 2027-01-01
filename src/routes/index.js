@@ -17,6 +17,7 @@ router.post('/outfits', outfits.create);
 router.get('/outfits/:id', outfits.getOne);
 router.post('/try-on', tryOnLimit, uploadPhoto, tryOn.create);
 router.get('/out/:offerId', affiliate.redirect);
+router.post('/admin/retailers', adminAuth, admin.createRetailer);
 router.post('/admin/products', adminAuth, admin.createProduct);
 router.post('/admin/offers', adminAuth, admin.createOffer);
 

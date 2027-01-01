@@ -1,7 +1,6 @@
-import pg from 'pg';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { env } from './env.js';
 
-const pool = new pg.Pool({ connectionString: env.databaseUrl });
-pool.on('error', (err) => console.error('Database error:', err.message));
-
-export const query = async (text, params) => (await pool.query(text, params)).rows;
+const adapter = new PrismaPg({ connectionString: env.databaseUrl });
+export const prisma = new PrismaClient({ adapter });

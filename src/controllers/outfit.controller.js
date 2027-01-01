@@ -1,20 +1,30 @@
-import { query } from '../config/db.js';
+import { prisma } from '../config/db.js';
 import { HttpError } from '../middleware/error.js';
 import { toId } from '../services/validate.js';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const withItems = { items: { orderBy: { position: 'asc' }, include: { product: true } } };
+
 export async function create(req, res) {
   const { name, productIds } = req.body ?? {};
-  if (!name || !Array.isArray(productIds) || !productIds.length || productIds.length > 10)
-    throw new HttpError(400, 'name and 1-10 productIds are required');
-  const [outfit] = await query(
-    'INSERT INTO outfits (name, product_ids) VALUES ($1, $2) RETURNING *',
-    [name, productIds.map(toId)],
-  );
+  if (typeof name !== 'string' || !name.trim() || !Array.isArray(productIds))
+    throw new HttpError(400, 'name and productIds are required');
+  const ids = [...new Set(productIds.map(toId))];
+  if (!ids.length || ids.length > 10) throw new HttpError(400, 'Choose 1-10 products');
+
+  const outfit = await prisma.outfit.create({
+    data: {
+      name: name.trim(),
+      items: { create: ids.map((productId, position) => ({ productId, position })) },
+    },
+    include: withItems,
+  });
   res.status(201).json(outfit);
 }
+
 export async function getOne(req, res) {
-  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new HttpError(400, 'Invalid outfit id');
-  const [outfit] = await query('SELECT * FROM outfits WHERE id = $1', [req.params.id]);
+  if (!UUID.test(req.params.id)) throw new HttpError(400, 'Invalid outfit id');
+  const outfit = await prisma.outfit.findUnique({ where: { id: req.params.id }, include: withItems });
   if (!outfit) throw new HttpError(404, 'Outfit not found');
   res.json(outfit);
 }
