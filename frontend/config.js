@@ -4,7 +4,7 @@ export const API = location.hostname === 'localhost'
 
 // Firebase console > Project settings > Your apps > Web app
 export const firebaseConfig = {
-  apiKey: "AIzaSyB-Ev_jaUwFVzgtSHVoQU3tF7dSD-9jC",
+  apiKey: "AIzaSyB-EV_IauMjFVZgtBHVoqU3tFJ7dsD-9jc",
   authDomain: "affiliate-shoping-10d71.firebaseapp.com",
   projectId: "affiliate-shoping-10d71",
   storageBucket: "affiliate-shoping-10d71.firebasestorage.app",
