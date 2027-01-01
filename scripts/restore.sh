@@ -13,7 +13,9 @@ if [ "$tables" != 0 ]; then
   exit 1
 fi
 
-pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --dbname="$TARGET_DATABASE_URL" "$file"
+pg_restore --single-transaction --no-owner --no-privileges --file=- "$file" \
+  | sed '/^SET transaction_timeout = 0;$/d' \
+  | psql "$TARGET_DATABASE_URL" --no-psqlrc --quiet -v ON_ERROR_STOP=1
 
 echo "Restored. Rows per table:"
 for table in User Retailer Product Offer Outfit OutfitItem Click TryOn; do
