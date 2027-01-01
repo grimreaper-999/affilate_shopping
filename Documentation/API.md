@@ -1,0 +1,95 @@
+# API
+
+Base URL in development: `http://localhost:4000`. Requests and responses are JSON unless noted.
+
+- **CORS:** only `CORS_ORIGIN` is allowed (default `http://localhost:5173`).
+- **Errors:** `{ "error": "message" }` with status 400, 401, 404, 409, 429 or 500.
+- **Admin:** `/api/admin/*` needs the header `x-admin-key`. Never put this key in public frontend code.
+- **Prices** come back as strings (`"499"`), but are sent as numbers.
+- `GET /health` returns `{ "status": "ok" }`.
+
+## Catalogue
+
+### GET /api/products
+
+All query parameters are optional: `q` (title or brand), `category`, `brand`, `retailer`, `minPrice`, `maxPrice`, `page` (default 1), `limit` (default 20, max 50). Newest first. `category` must match exactly (stored in lowercase).
+
+```json
+{
+  "items": [
+    { "id": 8, "title": "Canvas Tote Bag", "brand": "DemoCarry", "category": "accessories",
+      "imageUrl": null, "hidden": false, "createdAt": "2027-01-01T06:17:56.250Z" }
+  ],
+  "page": 1, "limit": 1, "total": 5, "totalPages": 5
+}
+```
+
+Search results have no price. Prices are in the product details.
+
+### GET /api/products/:id
+
+The product fields above, plus `offers`, cheapest first. Returns 404 if missing or hidden.
+
+```json
+"offers": [
+  { "id": 10, "price": "399", "currency": "INR", "inStock": true,
+    "updatedAt": "2027-01-01T06:17:56.259Z", "retailer": "Demo Store A" }
+]
+```
+
+### Filter lists
+
+| Endpoint | Response |
+|---|---|
+| GET /api/categories | `["accessories", "men"]` |
+| GET /api/brands | `["DemoCarry", "DemoWear"]` |
+| GET /api/retailers | `[{ "id": 3, "name": "Demo Store A" }]` |
+
+### Buy button: GET /api/out/:offerId
+
+Records the click and redirects (302) to the retailer. Use it as a normal link, not with `fetch`. Optional `campaign` (first 100 characters are kept).
+
+## Outfits
+
+| Endpoint | Body | Success |
+|---|---|---|
+| POST /api/outfits | `{ "name": "Weekend", "productIds": [8, 7] }` | 201 |
+| GET /api/outfits/:id | none | 200 |
+| PATCH /api/outfits/:id | `name`, `productIds`, or both | 200 |
+
+`name` is 1-100 characters. Send 1-10 different products; repeats are removed. On PATCH, `productIds` replaces the whole list, in order. There is no ownership check yet.
+
+All three return:
+
+```json
+{
+  "id": "<uuid>", "userId": null, "name": "Weekend", "createdAt": "<date>",
+  "items": [
+    { "outfitId": "<uuid>", "productId": 8, "position": 0, "product": { "id": 8, "title": "Canvas Tote Bag" } }
+  ]
+}
+```
+
+`product` holds all product fields (shortened here), without offers. Hidden products are left out.
+
+## Try-on (placeholder)
+
+`POST /api/try-on` takes `multipart/form-data`: `photo` (JPG or PNG, up to 5 MB), `productId`, and `consent` set to `true`. Limit: 5 requests per hour per IP address.
+
+```json
+{ "status": "mock", "productId": 1, "resultUrl": null,
+  "note": "No AI provider connected yet. A real preview is an estimate, not a fit guarantee." }
+```
+
+## Admin
+
+| Endpoint | Required fields | Optional fields |
+|---|---|---|
+| POST /api/admin/retailers | `name` | `websiteUrl` |
+| POST /api/admin/products | `title`, `category` | `brand`, `imageUrl`, `hidden` |
+| POST /api/admin/offers | `productId`, `retailerId`, `price`, `affiliateUrl` | `inStock` |
+| PATCH /api/admin/products/:id | at least one product field | |
+| PATCH /api/admin/offers/:id | at least one of `price`, `inStock`, `affiliateUrl` | |
+| GET /api/admin/products/hidden | none | |
+
+URLs must start with `https://`. `price` is a number of at least 0.01. POST returns 201 with the new record; a repeated retailer name, or a second offer from one retailer for the same product, returns 409.
