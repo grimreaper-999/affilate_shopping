@@ -79,6 +79,14 @@ test('filters and pagination', { skip }, async () => {
   assert.equal((await call('GET', '/products?minPrice=10&maxPrice=5')).status, 400);
 });
 
+test('lists for filter menus', { skip }, async () => {
+  const categories = (await call('GET', '/categories')).body;
+  assert.equal(categories.filter((c) => c === 'men').length, 1);
+  assert.ok((await call('GET', '/brands')).body.every(Boolean));
+  const retailers = (await call('GET', '/retailers')).body;
+  assert.deepEqual(retailers.find((r) => r.id === retailer.id), { id: retailer.id, name: tag });
+});
+
 test('outfit removes repeated products', { skip }, async () => {
   const created = await call('POST', '/outfits', { name: tag, productIds: [product.id, product.id] });
   assert.equal(created.status, 201);
