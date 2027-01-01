@@ -1,3 +1,6 @@
+import { alert } from '../services/alert.js';
+import { errorDetails, log } from '../services/log.js';
+
 export class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -19,6 +22,10 @@ export function errorHandler(err, req, res, next) {
     return res.status(code).json({ error: message });
   }
   const status = err.status || (err.name === 'MulterError' ? 400 : 500);
-  if (status >= 500) console.error(err);
+  if (status >= 500) {
+    const path = req.originalUrl.split('?')[0];
+    log('error', 'server_error', { id: req.id, method: req.method, path, ...errorDetails(err) });
+    alert(`API error ${status} on ${req.method} ${path} (request ${req.id})`); // not awaited
+  }
   res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
 }

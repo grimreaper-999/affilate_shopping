@@ -28,5 +28,7 @@ services:
         sync: false
       - key: CORS_ORIGIN
         sync: false
+      - key: ALERT_WEBHOOK_URL
+        sync: false
       - key: TRUST_PROXY
         value: "1" # check after the first deploy, see Documentation/DEPLOY.md

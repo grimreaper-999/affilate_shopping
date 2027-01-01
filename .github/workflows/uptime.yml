@@ -1,0 +1,15 @@
+name: Uptime
+on:
+  schedule:
+    - cron: '7,37 * * * *' # every 30 minutes
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    if: vars.API_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      # Long timeout and retries, because a sleeping free service takes about a minute to wake
+      - run: curl --fail --silent --show-error --max-time 90 --retry 3 --retry-delay 20 --retry-all-errors "$API_URL/health/db"
+        env:
+          API_URL: ${{ vars.API_URL }}

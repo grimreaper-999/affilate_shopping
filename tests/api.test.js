@@ -204,3 +204,8 @@ test('only admins can use admin endpoints', { skip }, async () => {
   await prisma.user.update({ where: { firebaseUid: admin }, data: { role: 'USER' } });
   assert.equal((await call('GET', '/admin/products/hidden')).status, 403);
 });
+
+test('health check reaches the database', { skip }, async () => {
+  const res = await fetch(`${base.replace(/\/api$/, '')}/health/db`);
+  assert.equal(res.status, 200);
+});
