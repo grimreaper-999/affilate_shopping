@@ -14,6 +14,7 @@
 | GET | /api/retailers | Retailers with id and name |
 | GET | /api/products/:id | Details and price comparison |
 | POST | /api/outfits | Save outfit: name, productIds |
+| PATCH | /api/outfits/:id | Change name and/or productIds (the new list, in order) |
 | GET | /api/outfits/:id | View outfit |
 | POST | /api/try-on | Form data: photo, productId, consent=true (mock) |
 | GET | /api/out/:offerId | Track click and redirect |

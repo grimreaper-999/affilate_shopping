@@ -136,3 +136,28 @@ test('bad input returns 400', { skip }, async () => {
   }
   assert.equal((await call('GET', '/products?q=%00')).status, 400);
 });
+
+test('outfit can be edited', { skip }, async () => {
+  const extra = [];
+  for (const title of ['one', 'two']) {
+    extra.push((await call('POST', '/admin/products', { title: `${tag}-${title}`, category: 'men' })).body.id);
+  }
+  const [a, b] = extra;
+  const path = `/outfits/${outfitId}`;
+  const order = (res) => res.body.items.map((item) => item.productId);
+
+  try {
+    assert.deepEqual(order(await call('PATCH', path, { productIds: [a, b] })), [a, b]);
+    assert.deepEqual(order(await call('PATCH', path, { productIds: [b, a] })), [b, a]);
+    const renamed = await call('PATCH', path, { name: 'renamed' });
+    assert.equal(renamed.body.name, 'renamed');
+    assert.deepEqual(order(renamed), [b, a]);
+
+    assert.equal((await call('PATCH', path, { productIds: [] })).status, 400);
+    assert.equal((await call('PATCH', path, {})).status, 400);
+    assert.equal((await call('PATCH', `/outfits/${randomUUID()}`, { name: 'x' })).status, 404);
+    assert.deepEqual(order(await call('GET', path)), [b, a]);
+  } finally {
+    await prisma.product.deleteMany({ where: { id: { in: extra } } });
+  }
+});

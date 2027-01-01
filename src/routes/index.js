@@ -19,6 +19,7 @@ router.get('/products', products.search);
 router.get('/products/:id', products.getOne); // includes price comparison
 router.post('/outfits', outfits.create);
 router.get('/outfits/:id', outfits.getOne);
+router.patch('/outfits/:id', outfits.update);
 router.post('/try-on', tryOnLimit, uploadPhoto, tryOn.create);
 router.get('/out/:offerId', affiliate.redirect);
 router.post('/admin/retailers', adminAuth, admin.createRetailer);
