@@ -3,7 +3,7 @@
 Base URL in development: `http://localhost:4000`. Requests and responses are JSON unless noted.
 
 - **CORS:** only `CORS_ORIGIN` is allowed (default `http://localhost:5173`).
-- **Errors:** `{ "error": "message" }` with status 400, 401, 404, 409, 429 or 500.
+- **Errors:** `{ "error": "message" }` with status 400, 401, 404, 409, 413 (JSON body over 100 KB), 429 or 500.
 - **Admin:** `/api/admin/*` needs the header `x-admin-key`. Never put this key in public frontend code.
 - **Prices** come back as strings (`"499"`), but are sent as numbers.
 - `GET /health` returns `{ "status": "ok" }`.
@@ -93,3 +93,53 @@ All three return:
 | GET /api/admin/products/hidden | none | |
 
 URLs must start with `https://`. `price` is a number of at least 0.01. POST returns 201 with the new record; a repeated retailer name, or a second offer from one retailer for the same product, returns 409.
+
+### Admin examples
+
+Every request below needs `x-admin-key`.
+
+**POST /api/admin/retailers** → 201 (in each pair, the first object is the request and the second the response)
+
+```json
+{ "name": "Demo Store C", "websiteUrl": "https://example.com" }
+{ "id": 5, "name": "Demo Store C", "websiteUrl": "https://example.com" }
+```
+
+**POST /api/admin/products** → 201
+
+```json
+{ "title": "Linen Shirt", "category": "Men", "brand": "DemoWear" }
+{ "id": 9, "title": "Linen Shirt", "brand": "DemoWear", "category": "men",
+  "imageUrl": null, "hidden": false, "createdAt": "2027-01-01T06:42:47.405Z" }
+```
+
+**POST /api/admin/offers** → 201
+
+```json
+{ "productId": 9, "retailerId": 5, "price": 899, "affiliateUrl": "https://example.com/shirt" }
+{ "id": 12, "productId": 9, "retailerId": 5, "price": "899", "currency": "INR", "inStock": true,
+  "affiliateUrl": "https://example.com/shirt", "updatedAt": "2027-01-01T06:42:47.604Z" }
+```
+
+**PATCH /api/admin/products/9** → 200
+
+```json
+{ "hidden": true }
+{ "id": 9, "title": "Linen Shirt", "brand": "DemoWear", "category": "men",
+  "imageUrl": null, "hidden": true, "createdAt": "2027-01-01T06:42:47.405Z" }
+```
+
+**PATCH /api/admin/offers/12** → 200
+
+```json
+{ "price": 799.5, "inStock": false }
+{ "id": 12, "productId": 9, "retailerId": 5, "price": "799.5", "currency": "INR", "inStock": false,
+  "affiliateUrl": "https://example.com/shirt", "updatedAt": "2027-01-01T06:42:47.647Z" }
+```
+
+**GET /api/admin/products/hidden** (no request body) → 200
+
+```json
+[ { "id": 9, "title": "Linen Shirt", "brand": "DemoWear", "category": "men",
+    "imageUrl": null, "hidden": true, "createdAt": "2027-01-01T06:42:47.405Z" } ]
+```

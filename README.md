@@ -24,7 +24,7 @@
 | POST | /api/admin/retailers, /api/admin/products, /api/admin/offers | Needs x-admin-key header |
 
 ## Not built yet
-User accounts, real AI provider, image storage, retailer feed import, editing and deleting products.
+User accounts, real AI provider, image storage, retailer feed import, deleting products.
 
 ## Sample data and tests
 - `npm run seed` adds demo products to the database in `DATABASE_URL`.

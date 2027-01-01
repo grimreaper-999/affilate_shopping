@@ -10,7 +10,7 @@ import { adminAuth } from '../middleware/adminAuth.js';
 import { uploadPhoto } from '../middleware/upload.js';
 
 const router = Router();
-const tryOnLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5 }); // AI calls cost money
+const tryOnLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, message: { error: 'Too many requests, please try again later.' } }); // AI calls cost money
 
 router.get('/categories', lists.categories);
 router.get('/brands', lists.brands);

@@ -71,6 +71,10 @@ test('filters and pagination', { skip }, async () => {
   assert.deepEqual(await ids(`retailer=${tag}&minPrice=499&maxPrice=499`), [product.id]);
   assert.deepEqual(await ids('minPrice=500'), []);
   assert.deepEqual(await ids('retailer=%25'), []);
+  for (const q of ['%25', '_']) {
+    const { body } = await call('GET', `/products?q=${q}&retailer=${tag}`);
+    assert.deepEqual(body.items, [], `q=${q} must be matched literally`);
+  }
 
   const second = await call('GET', `/products?q=${tag}&page=2&limit=1`);
   assert.equal(second.body.total, 1);

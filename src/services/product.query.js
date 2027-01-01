@@ -23,7 +23,7 @@ const literal = (value) => value?.replace(/[\\%_]/g, '\\$&');
 export function parseSearch(query) {
   const price = { min: 0, max: 1e8 };
   const filters = {
-    q: text(query, 'q'),
+    q: literal(text(query, 'q')),
     category: text(query, 'category'),
     brand: literal(text(query, 'brand')),
     retailer: literal(text(query, 'retailer')),
