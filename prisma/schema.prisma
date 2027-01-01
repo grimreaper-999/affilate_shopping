@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TryOnStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  name      String?
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+
+  outfits Outfit[]
+  tryOns  TryOn[]
+  clicks  Click[]
+}
+
+model Retailer {
+  id         Int     @id @default(autoincrement())
+  name       String  @unique
+  websiteUrl String?
+
+  offers Offer[]
+}
+
+model Product {
+  id        Int      @id @default(autoincrement())
+  title     String
+  brand     String?
+  category  String
+  imageUrl  String?
+  createdAt DateTime @default(now())
+
+  offers      Offer[]
+  outfitItems OutfitItem[]
+
+  @@index([category])
+}
+
+model Offer {
+  id           Int      @id @default(autoincrement())
+  productId    Int
+  retailerId   Int
+  price        Decimal  @db.Decimal(10, 2)
+  currency     String   @default("INR") @db.Char(3)
+  inStock      Boolean  @default(true)
+  affiliateUrl String
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  retailer Retailer @relation(fields: [retailerId], references: [id], onDelete: Restrict)
+  clicks   Click[]
+
+  @@unique([productId, retailerId])
+  @@index([retailerId])
+}
+
+model Outfit {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+
+  user   User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  OutfitItem[]
+  tryOns TryOn[]
+
+  @@index([userId])
+}
+
+model OutfitItem {
+  outfitId  String @db.Uuid
+  productId Int
+  position  Int    @default(0)
+
+  outfit  Outfit  @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([outfitId, productId])
+  @@index([productId])
+}
+
+model TryOn {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String?     @db.Uuid
+  outfitId  String?     @db.Uuid
+  status    TryOnStatus @default(PENDING)
+  photoKey  String?
+  resultKey String?
+  consentAt DateTime
+  expiresAt DateTime
+
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outfit Outfit? @relation(fields: [outfitId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([outfitId])
+  @@index([expiresAt])
+}
+
+model Click {
+  id        Int      @id @default(autoincrement())
+  offerId   Int
+  userId    String?  @db.Uuid
+  campaign  String?
+  clickedAt DateTime @default(now())
+
+  offer Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([offerId])
+  @@index([userId])
+}
