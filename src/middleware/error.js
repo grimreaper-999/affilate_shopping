@@ -10,6 +10,7 @@ export const notFound = (req, res) => res.status(404).json({ error: 'Not found' 
 const prismaErrors = {
   P2002: [409, 'Already exists'],
   P2003: [400, 'A referenced record does not exist'],
+  P2025: [404, 'Not found'],
 };
 
 export function errorHandler(err, req, res, next) {

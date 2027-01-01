@@ -24,5 +24,8 @@ router.get('/out/:offerId', affiliate.redirect);
 router.post('/admin/retailers', adminAuth, admin.createRetailer);
 router.post('/admin/products', adminAuth, admin.createProduct);
 router.post('/admin/offers', adminAuth, admin.createOffer);
+router.patch('/admin/products/:id', adminAuth, admin.updateProduct);
+router.patch('/admin/offers/:id', adminAuth, admin.updateOffer);
+router.get('/admin/products/hidden', adminAuth, admin.hiddenProducts);
 
 export default router;

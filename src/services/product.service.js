@@ -1,7 +1,7 @@
 import { prisma } from '../config/db.js';
 
 export async function search({ q, category, brand, retailer, minPrice, maxPrice, page, limit }) {
-  const where = {};
+  const where = { hidden: false };
   if (q) {
     where.OR = ['title', 'brand'].map((field) => ({ [field]: { contains: q, mode: 'insensitive' } }));
   }
@@ -22,8 +22,8 @@ export async function search({ q, category, brand, retailer, minPrice, maxPrice,
 }
 
 export async function findWithOffers(id) {
-  const product = await prisma.product.findUnique({
-    where: { id },
+  const product = await prisma.product.findFirst({
+    where: { id, hidden: false },
     include: {
       // No affiliateUrl here, so buy buttons go through /api/out/:offerId
       offers: {

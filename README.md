@@ -17,6 +17,9 @@
 | GET | /api/outfits/:id | View outfit |
 | POST | /api/try-on | Form data: photo, productId, consent=true (mock) |
 | GET | /api/out/:offerId | Track click and redirect |
+| PATCH | /api/admin/products/:id | Edit title, brand, category, imageUrl, hidden (needs x-admin-key) |
+| PATCH | /api/admin/offers/:id | Edit price, inStock, affiliateUrl (needs x-admin-key) |
+| GET | /api/admin/products/hidden | List hidden products (needs x-admin-key) |
 | POST | /api/admin/retailers, /api/admin/products, /api/admin/offers | Needs x-admin-key header |
 
 ## Not built yet

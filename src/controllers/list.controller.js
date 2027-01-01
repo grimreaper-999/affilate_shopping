@@ -3,6 +3,7 @@ import { prisma } from '../config/db.js';
 // Distinct non-empty values of a product column, A to Z
 async function productValues(field) {
   const rows = await prisma.product.findMany({
+    where: { hidden: false },
     distinct: [field],
     select: { [field]: true },
     orderBy: { [field]: 'asc' },

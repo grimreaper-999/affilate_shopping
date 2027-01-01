@@ -25,7 +25,7 @@ erDiagram
 |---|---|---|
 | User | Accounts (not used by the API yet) | id (UUID), email (unique), name?, role, createdAt |
 | Retailer | Stores that sell products | id, name (unique), websiteUrl? |
-| Product | One item, independent of store | id, title, brand?, category, imageUrl?, createdAt |
+| Product | One item, independent of store | id, title, brand?, category, imageUrl?, hidden (default false), createdAt |
 | Offer | A retailer's price for a product | id, productId, retailerId, price (10,2), currency (default INR), inStock (default true), affiliateUrl, updatedAt |
 | Outfit | A saved set of products | id (UUID), userId?, name, createdAt |
 | OutfitItem | Products inside an outfit | outfitId, productId, position (default 0) |
@@ -52,7 +52,7 @@ Indexes, besides primary and unique keys: Product.category, Offer.retailerId, Ou
 | Outfit | Its items are deleted; try-ons stay, with outfitId cleared |
 | User | Their outfits and try-ons are deleted; clicks stay, with userId cleared |
 
-Deleting a product therefore removes click history. To keep analytics, hide products instead (this needs a new field).
+Deleting a product therefore removes click history. To keep analytics, set `hidden` to true instead.
 
 ## Photos and privacy
 

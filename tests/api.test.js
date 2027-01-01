@@ -101,3 +101,19 @@ test('affiliate redirect records the click', { skip }, async () => {
   assert.equal(res.location, 'https://example.com/x');
   assert.equal(await prisma.click.count({ where: { offerId: offer.id, campaign: tag } }), 1);
 });
+
+test('admin edits and hides a product', { skip }, async () => {
+  const price = await call('PATCH', `/admin/offers/${offer.id}`, { price: 450, inStock: false });
+  assert.equal(price.status, 200);
+  assert.equal(Number(price.body.price), 450);
+  assert.equal((await call('PATCH', `/admin/offers/${offer.id}`, { price: -1 })).status, 400);
+  assert.equal((await call('PATCH', '/admin/products/2147483647', { hidden: true })).status, 404);
+
+  assert.equal((await call('PATCH', `/admin/products/${product.id}`, { hidden: true })).status, 200);
+  assert.equal((await call('GET', `/products/${product.id}`)).status, 404);
+  assert.equal((await call('GET', `/products?q=${tag}`)).body.total, 0);
+  assert.equal((await call('GET', `/out/${offer.id}`)).status, 404);
+  assert.equal((await call('GET', `/outfits/${outfitId}`)).body.items.length, 0);
+  assert.equal((await call('POST', '/outfits', { name: tag, productIds: [product.id] })).status, 400);
+  assert.ok((await call('GET', '/admin/products/hidden')).body.some((p) => p.id === product.id));
+});
