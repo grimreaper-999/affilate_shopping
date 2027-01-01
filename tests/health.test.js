@@ -29,3 +29,18 @@ test('try-on rate limit replies with JSON', async (t) => {
   assert.equal(res.status, 429);
   assert.equal(typeof (await res.json()).error, 'string');
 });
+
+test('limits are counted per visitor behind a trusted proxy', async (t) => {
+  app.set('trust proxy', 1);
+  const server = app.listen(0);
+  t.after(() => {
+    app.set('trust proxy', 0);
+    server.close();
+  });
+  const url = `http://localhost:${server.address().port}/api/out/abc`;
+  const hit = async (ip) => (await fetch(url, { headers: { 'x-forwarded-for': ip } })).status;
+
+  for (let i = 0; i < 30; i++) assert.equal(await hit('203.0.113.1'), 400);
+  assert.equal(await hit('203.0.113.1'), 429);
+  assert.equal(await hit('203.0.113.2'), 400);
+});

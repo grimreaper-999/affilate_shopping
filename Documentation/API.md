@@ -9,6 +9,19 @@ Base URL in development: `http://localhost:4000`. Requests and responses are JSO
 - **Prices** come back as strings (`"499"`), but are sent as numbers.
 - `GET /health` returns `{ "status": "ok" }`.
 
+## Rate limits
+
+Counted per visitor IP. Over a limit returns 429 with `{ "error": "..." }`.
+
+| What | Limit |
+|---|---|
+| All `/api` requests | 200 per minute |
+| Buy button (`/api/out/:offerId`) | 30 per minute |
+| Creating or editing outfits | 60 per 15 minutes |
+| Try-on | 5 per hour |
+
+When deploying behind a proxy or load balancer, set `TRUST_PROXY` to the number of proxies. Check your host's documentation; too high a number lets visitors fake their IP.
+
 ## Catalogue
 
 ### GET /api/products
