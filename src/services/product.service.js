@@ -1,12 +1,24 @@
 import { prisma } from '../config/db.js';
 
-export function search({ q, category }) {
+export async function search({ q, category, brand, retailer, minPrice, maxPrice, page, limit }) {
   const where = {};
-  if (typeof q === 'string' && q) {
+  if (q) {
     where.OR = ['title', 'brand'].map((field) => ({ [field]: { contains: q, mode: 'insensitive' } }));
   }
-  if (typeof category === 'string' && category) where.category = category;
-  return prisma.product.findMany({ where, orderBy: { id: 'desc' }, take: 20 });
+  if (category) where.category = category;
+  if (brand) where.brand = { equals: brand, mode: 'insensitive' };
+
+  // One offer must match both the retailer and the price range
+  const offer = {};
+  if (retailer) offer.retailer = { name: { equals: retailer, mode: 'insensitive' } };
+  if (minPrice !== undefined || maxPrice !== undefined) offer.price = { gte: minPrice, lte: maxPrice };
+  if (Object.keys(offer).length) where.offers = { some: offer };
+
+  const [items, total] = await prisma.$transaction([
+    prisma.product.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * limit, take: limit }),
+    prisma.product.count({ where }),
+  ]);
+  return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
 }
 
 export async function findWithOffers(id) {

@@ -58,12 +58,25 @@ test('admin creates retailer, product and offer', { skip }, async () => {
 
 test('search and price comparison', { skip }, async () => {
   const found = await call('GET', `/products?q=${tag.toUpperCase()}`);
-  assert.deepEqual(found.body.map((p) => p.id), [product.id]);
+  assert.deepEqual(found.body.items.map((p) => p.id), [product.id]);
 
   const details = await call('GET', `/products/${product.id}`);
   assert.equal(details.body.offers[0].retailer, tag);
   assert.equal(details.body.offers[0].affiliateUrl, undefined);
   assert.equal((await call('GET', '/products/abc')).status, 400);
+});
+
+test('filters and pagination', { skip }, async () => {
+  const ids = async (params) => (await call('GET', `/products?q=${tag}&${params}`)).body.items.map((p) => p.id);
+  assert.deepEqual(await ids(`retailer=${tag}&minPrice=499&maxPrice=499`), [product.id]);
+  assert.deepEqual(await ids('minPrice=500'), []);
+  assert.deepEqual(await ids('retailer=%25'), []);
+
+  const second = await call('GET', `/products?q=${tag}&page=2&limit=1`);
+  assert.equal(second.body.total, 1);
+  assert.deepEqual(second.body.items, []);
+  assert.equal((await call('GET', '/products?limit=500')).status, 400);
+  assert.equal((await call('GET', '/products?minPrice=10&maxPrice=5')).status, 400);
 });
 
 test('outfit removes repeated products', { skip }, async () => {

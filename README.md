@@ -9,7 +9,7 @@
 ## API
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /api/products?q=&category= | Search |
+| GET | /api/products?q=&category=&brand=&retailer=&minPrice=&maxPrice=&page=&limit= | Search; returns items, page, limit, total, totalPages (limit 20, max 50) |
 | GET | /api/products/:id | Details and price comparison |
 | POST | /api/outfits | Save outfit: name, productIds |
 | GET | /api/outfits/:id | View outfit |
