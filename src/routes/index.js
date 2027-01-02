@@ -18,6 +18,7 @@ router.get('/brands', lists.brands);
 router.get('/retailers', lists.retailers);
 router.get('/products', products.search);
 router.get('/products/:id', products.getOne); // includes price comparison
+router.get('/me', requireUser, (req, res) => res.json({ name: req.user.name, role: req.user.role }));
 router.get('/outfits', requireUser, outfits.list);
 router.post('/outfits', outfitWriteLimit, requireUser, outfits.create);
 router.get('/outfits/:id', requireUser, outfits.getOne);
@@ -30,5 +31,8 @@ router.post('/admin/offers', adminAuth, admin.createOffer);
 router.patch('/admin/products/:id', adminAuth, admin.updateProduct);
 router.patch('/admin/offers/:id', adminAuth, admin.updateOffer);
 router.get('/admin/products/hidden', adminAuth, admin.hiddenProducts);
+router.post('/admin/links/check', adminAuth, admin.checkLinks);
+router.get('/admin/links/broken', adminAuth, admin.brokenLinks);
+router.get('/admin/reports/clicks', adminAuth, admin.clicks);
 
 export default router;

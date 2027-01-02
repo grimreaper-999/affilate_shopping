@@ -209,3 +209,35 @@ test('health check reaches the database', { skip }, async () => {
   const res = await fetch(`${base.replace(/\/api$/, '')}/health/db`);
   assert.equal(res.status, 200);
 });
+
+test('admins see broken links and click totals', { skip }, async () => {
+  await prisma.user.update({ where: { firebaseUid: admin }, data: { role: 'ADMIN' } });
+  const { linkChecker } = await import('../src/services/linkCheck.js');
+  const real = linkChecker.check;
+  linkChecker.check = async (url) => ({ linkStatus: url.includes('gone') ? 'broken' : 'ok', linkHttpStatus: url.includes('gone') ? 404 : 200 });
+  try {
+    await call('PATCH', `/admin/offers/${offer.id}`, { affiliateUrl: 'https://example.com/gone' });
+    const before = await prisma.offer.findUnique({ where: { id: offer.id } });
+    assert.equal((await call('POST', '/admin/links/check')).status, 200);
+    const after = await prisma.offer.findUnique({ where: { id: offer.id } });
+    assert.deepEqual(after.updatedAt, before.updatedAt, 'a link check must not change the price date');
+
+    const broken = (await call('GET', '/admin/links/broken')).body;
+    assert.ok(broken.some((o) => o.id === offer.id && o.linkHttpStatus === 404));
+
+    await call('PATCH', `/admin/offers/${offer.id}`, { affiliateUrl: 'https://example.com/new' });
+    assert.ok(!(await call('GET', '/admin/links/broken')).body.some((o) => o.id === offer.id));
+  } finally {
+    linkChecker.check = real;
+  }
+
+  await prisma.click.create({ data: { offerId: offer.id, campaign: tag } });
+  const { body } = await call('GET', '/admin/reports/clicks?days=7');
+  assert.ok(body.byCampaign.some((c) => c.name === tag && c.clicks === 2)); // one from the redirect test
+  assert.ok(body.byRetailer.some((r) => r.name === retailer.name));
+  assert.equal((await call('GET', '/admin/reports/clicks?days=0')).status, 400);
+
+  for (const [method, path] of [['POST', '/admin/links/check'], ['GET', '/admin/links/broken'], ['GET', '/admin/reports/clicks']]) {
+    assert.equal((await call(method, path, undefined, alice)).status, 403);
+  }
+});

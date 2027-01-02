@@ -62,6 +62,9 @@ model Offer {
   currency     String   @default("INR") @db.Char(3)
   inStock      Boolean  @default(true)
   affiliateUrl String
+  linkStatus     String? // ok, broken or unknown; null until checked
+  linkHttpStatus Int?
+  linkCheckedAt  DateTime?
   updatedAt    DateTime @default(now()) @updatedAt
 
   product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)

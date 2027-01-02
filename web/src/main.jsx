@@ -201,6 +201,61 @@ function Outfits({ user, board, setBoard, signIn }) {
   </>;
 }
 
+function Admin() {
+  const [days, setDays] = useState(30);
+  const [version, setVersion] = useState(0);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const report = useLoad(() => api.clickReport(days), days);
+  const broken = useLoad(() => api.brokenLinks(), version);
+  const run = async (work) => {
+    setBusy(true); setMsg('');
+    try { setMsg(await work()); setVersion((v) => v + 1); } catch (err) { setMsg(err.message); }
+    setBusy(false);
+  };
+  const check = () => run(async () => {
+    const r = await api.checkLinks();
+    return `Checked ${r.checked} links: ${r.ok} working, ${r.broken} broken, ${r.unknown} could not be confirmed`;
+  });
+  const fix = (e, id) => {
+    e.preventDefault();
+    const url = new FormData(e.target).get('url');
+    run(async () => { await api.fixLink(id, url); return 'Link saved. It will be checked again.'; });
+  };
+  return <div className="pt-8">
+    <h1 className="text-4xl font-extrabold tracking-tight">Admin</h1>
+    <div className="mt-8 flex flex-wrap items-center gap-3">
+      <h2 className="grow text-2xl font-bold">Buy clicks{report.data && `: ${report.data.total}`}</h2>
+      <select className="field w-auto" aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+        {[7, 30, 90, 365].map((d) => <option key={d} value={d}>Last {d} days</option>)}
+      </select>
+    </div>
+    {!report.data ? <Status error={report.error} /> : <div className="mt-4 grid gap-4 md:grid-cols-3">
+      {[['Store', report.data.byRetailer], ['Product', report.data.byProduct], ['Campaign', report.data.byCampaign]].map(([label, rows]) =>
+        <table key={label} className="w-full self-start rounded-lg bg-panel text-sm">
+          <thead><tr className="border-b border-steel/40"><th className="p-3 text-left">{label}</th><th className="p-3 text-right">Clicks</th></tr></thead>
+          <tbody>{rows.length ? rows.map((r) => <tr key={r.productId ?? r.name}><td className="px-3 py-2 break-words">{r.name}</td><td className="px-3 py-2 text-right tabular-nums">{r.clicks}</td></tr>)
+            : <tr><td className="px-3 py-2 text-soft" colSpan="2">No clicks yet</td></tr>}</tbody>
+        </table>)}
+    </div>}
+    <div className="mt-12 flex flex-wrap items-center gap-3">
+      <h2 className="grow text-2xl font-bold">Broken links</h2>
+      <button className="btn btn-main" disabled={busy} onClick={check}>{busy ? 'Working' : 'Check next 20 links'}</button>
+    </div>
+    <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>
+    {!broken.data ? <Status error={broken.error} />
+      : !broken.data.length ? <p className="mt-2 text-soft">No broken links found so far.</p>
+      : <ul className="mt-3 grid gap-3">{broken.data.map((o) => <li key={o.id} className="rounded-lg bg-panel p-4">
+        <p className="font-semibold">{o.product.title} at {o.retailer.name}</p>
+        <p className="text-sm break-all text-soft">{o.linkHttpStatus ? `Error ${o.linkHttpStatus}: ` : ''}{o.affiliateUrl}</p>
+        <form onSubmit={(e) => fix(e, o.id)} className="mt-2 flex flex-wrap gap-2">
+          <input name="url" type="url" required pattern="https://.*" className="field w-auto grow" aria-label={`New link for ${o.product.title}`} placeholder="New https link" />
+          <button className="btn" disabled={busy}>Save link</button>
+        </form>
+      </li>)}</ul>}
+  </div>;
+}
+
 const Privacy = () => <div className="max-w-xl pt-8">
   <h1 className="text-4xl font-extrabold tracking-tight">Privacy</h1>
   <p className="mt-4">Google sign-in gives us your name, email address and account ID, which we store to keep your outfits.</p>
@@ -212,6 +267,14 @@ function App() {
   const [user, setUser] = useState(null);
   const [board, setBoard] = useState({ name: '', items: [] });
   const [note, setNote] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+  // Only hides the page; the server checks the role on every admin request
+  useEffect(() => {
+    let live = true;
+    setIsAdmin(false);
+    if (user) api.me().then((me) => live && setIsAdmin(me.role === 'ADMIN'), () => {});
+    return () => { live = false; };
+  }, [user?.uid]);
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setBoard({ name: '', items: [] }); }), []);
   useEffect(() => {
     if (!note) return;
@@ -231,6 +294,7 @@ function App() {
         <Link to="/" className="grow font-display text-2xl font-extrabold tracking-tight">Outfit Rail</Link>
         <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto" aria-label="Main">
           <NavLink to="/" end className={link}>Shop</NavLink>
+          {isAdmin && <NavLink to="/admin" className={link}>Admin</NavLink>}
           <NavLink to="/outfits" className={link}>Outfits{board.items.length > 0 && <span className="ml-2 rounded-full bg-tag px-2 text-[#18213d]">{board.items.length}</span>}</NavLink>
         </nav>
         <button className="btn" onClick={toggle}>{user ? 'Sign out' : 'Sign in'}</button>
@@ -240,6 +304,7 @@ function App() {
           <Route path="/" element={<Search board={board} add={add} />} />
           <Route path="/product/:id" element={<Product board={board} add={add} />} />
           <Route path="/outfits" element={<Outfits user={user} board={board} setBoard={setBoard} signIn={toggle} />} />
+          {isAdmin && <Route path="/admin" element={<Admin />} />}
           <Route path="/privacy" element={<Privacy />} />
         </Routes>
       </main>

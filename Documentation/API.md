@@ -9,6 +9,19 @@ Base URL in development: `http://localhost:4000`. Requests and responses are JSO
 - **Prices** come back as strings (`"499"`), but are sent as numbers.
 - `GET /health` returns `{ "status": "ok" }`.
 
+## Link checks and click reports
+
+All except `/api/me` need the admin role.
+
+| Endpoint | Response |
+|---|---|
+| GET /api/me (signed in) | `{ "name": "Asha", "role": "ADMIN" }` |
+| POST /api/admin/links/check | Checks the 20 links waiting longest: `{ "checked": 20, "ok": 17, "broken": 1, "unknown": 2 }` |
+| GET /api/admin/links/broken | `[{ "id": 3, "affiliateUrl": "https://...", "linkHttpStatus": 404, "linkCheckedAt": "...", "product": { "id": 1, "title": "..." }, "retailer": { "name": "..." } }]` |
+| GET /api/admin/reports/clicks?days=30 | `{ "days": 30, "total": 2, "byRetailer": [{ "name": "...", "clicks": 2 }], "byProduct": [{ "productId": 1, "name": "...", "clicks": 2 }], "byCampaign": [{ "name": "(none)", "clicks": 2 }] }` |
+
+A link is `broken` for 404 or 410, an unknown host, a redirect loop or a non-public address. Stores often refuse automated visits, so other failures are `unknown`. Fix a link with `PATCH /api/admin/offers/:id`. Nothing runs checks on a schedule; use the Admin page or `npm run check-links`. Add `?campaign=name` to a shared `/api/out/:offerId` link to count it under that campaign.
+
 ## Rate limits
 
 Counted per visitor IP. Over a limit returns 429 with `{ "error": "..." }`.

@@ -12,6 +12,7 @@
     "test": "node --test",
     "test:db": "node --env-file=.env --test",
     "seed": "node --env-file=.env prisma/seed.js",
+    "check-links": "node --env-file=.env scripts/check-links.js",
     "set-admin": "node --env-file=.env scripts/set-admin.js",
     "postinstall": "prisma generate",
     "backup": "bash scripts/backup.sh",
