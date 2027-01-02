@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Routes, Route, Link, useParams, useSearchParams } from 'react-router-dom';
+import { HashRouter, Routes, Route, Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { api, auth } from './api.js';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/instrument-sans';
 import './index.css';
 
 function useLoad(fn, key) {
@@ -15,12 +17,41 @@ function useLoad(fn, key) {
   }, [key]);
   return state;
 }
-const Status = ({ error }) => <p role="status">{error || 'Loading. A sleeping server can take a minute.'}</p>;
-const Picture = ({ p }) => p.imageUrl
-  ? <img src={p.imageUrl} alt={p.title} className="aspect-3/4 w-full object-cover" />
-  : <div className="grid aspect-3/4 place-items-center bg-slate-500/20">No image</div>;
+const money = (amount, currency) => new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: currency || 'INR', maximumFractionDigits: Number(amount) % 1 ? 2 : 0,
+}).format(amount);
+const title = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function Search({ add }) {
+// Line drawings for products that have no photo yet
+const drawings = {
+  women: 'M48 18c3 6 21 6 24 0l8 4-8 26 20 62c-18 9-46 9-64 0l20-62-8-26z',
+  men: 'M46 20c4 9 24 9 28 0l24 10 10 34-18 5-4-12v59H34V57l-4 12-18-5 10-34z',
+  trousers: 'M36 16h48l8 104H70L60 50 50 120H28zM37 28h46',
+  footwear: 'M14 62c14 4 25-2 30-14 8 14 26 20 46 23 13 2 18 8 18 19H14zM14 80h94M52 58l8-8M62 65l8-8',
+  accessories: 'M30 52h60l7 64H23zM44 66V40c0-22 32-22 32 0v26',
+  other: 'M60 52v-8c0-5 9-5 9-13a9 9 0 0 0-18 0M60 52l48 30c5 3 3 10-3 10H15c-6 0-8-7-3-10z',
+};
+// The product name says more than the category (jeans are not a shirt)
+const drawingFor = (p) => drawings[/jeans|trouser|pant|chino|jogger/i.test(p.title) ? 'trousers' : /shirt|tee|top/i.test(p.title) ? 'men' : p.category] || drawings.other;
+function Picture({ p, className = 'aspect-4/5' }) {
+  if (p.imageUrl) return <img src={p.imageUrl} alt={p.title} className={`${className} w-full rounded-lg bg-panel object-cover`} />;
+  return <div className={`${className} grid w-full place-items-center rounded-lg bg-panel`}>
+    <svg viewBox="0 0 120 130" aria-hidden="true" className="w-3/5 fill-none stroke-soft" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={drawingFor(p)} />
+    </svg>
+  </div>;
+}
+
+const Status = ({ error }) => <p role="status" className="py-10 text-soft">
+  {error ? `${error}. Reload the page to try again.` : 'Loading. The first visit can take a minute while the server wakes.'}
+</p>;
+
+const AddButton = ({ p, board, add, className = '' }) => {
+  const added = board.items.some((x) => x.id === p.id);
+  return <button className={`btn ${className}`} disabled={added} onClick={() => add(p)}>{added ? 'In your outfit' : 'Add to outfit'}</button>;
+};
+
+function Search({ board, add }) {
   const [params, setParams] = useSearchParams();
   const { data, error } = useLoad(() => api.products(params), params.toString());
   const lists = useLoad(() => Promise.all(['categories', 'brands', 'retailers'].map(api.list)), '');
@@ -30,57 +61,90 @@ function Search({ add }) {
     e.preventDefault();
     setParams([...new FormData(e.target)].filter(([, v]) => v));
   };
+  const category = params.get('category') || '';
+  const pick = (value) => {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    if (value) next.set('category', value); else next.delete('category');
+    setParams(next);
+  };
   return <>
-    <h1>Shop</h1>
-    <form key={params + String(!!lists.data)} onSubmit={submit} className="flex flex-wrap gap-2">
-      <input name="q" aria-label="Search" placeholder="Search" defaultValue={params.get('q') || ''} />
-      {['category', 'brand', 'retailer'].map((name, i) =>
-        <select key={name} name={name} aria-label={name} defaultValue={params.get(name) || ''}>
-          <option value="">Any {name}</option>
+    <h1 className="max-w-2xl pt-8 text-4xl leading-none font-extrabold tracking-tight sm:text-6xl">Compare prices, then hang the outfit together.</h1>
+    <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Category">
+      {['', ...(lists.data?.[0] || [])].map((c) =>
+        <button key={c} className={`btn ${c === category ? 'bg-ink text-wall' : ''}`} aria-pressed={c === category} onClick={() => pick(c)}>{c ? title(c) : 'Everything'}</button>)}
+    </div>
+    <form key={params + String(!!lists.data)} onSubmit={submit} className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-[2fr_1fr_1fr_7rem_7rem_auto]">
+      <input type="hidden" name="category" value={category} />
+      <input name="q" className="field col-span-2 md:col-span-1" aria-label="Search" placeholder="Search by name or brand" defaultValue={params.get('q') || ''} />
+      {[['brand', 'Any brand', 1], ['retailer', 'Any store', 2]].map(([name, any, i]) =>
+        <select key={name} name={name} className="field" aria-label={title(name)} defaultValue={params.get(name) || ''}>
+          <option value="">{any}</option>
           {lists.data?.[i].map((v) => <option key={v.name ?? v}>{v.name ?? v}</option>)}
         </select>)}
-      {['minPrice', 'maxPrice'].map((name) =>
-        <input key={name} name={name} type="number" min="0" className="w-32" aria-label={name} placeholder={name === 'minPrice' ? 'Min price' : 'Max price'} defaultValue={params.get(name) || ''} />)}
-      <button>Search</button>
+      {[['minPrice', 'Min ₹'], ['maxPrice', 'Max ₹']].map(([name, label]) =>
+        <input key={name} name={name} type="number" min="0" className="field" aria-label={label} placeholder={label} defaultValue={params.get(name) || ''} />)}
+      <button className="btn btn-main col-span-2 md:col-span-1">Search</button>
     </form>
     {!data ? <Status error={error} /> : <>
-      <p className="my-2">{data.total ? `${data.total} products` : 'No products match. Try fewer filters.'}</p>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {data.items.map((p) => <article key={p.id} className="min-w-0">
-          <Link to={`/product/${p.id}`}><Picture p={p} /><h2 className="line-clamp-2 font-semibold">{p.title}</h2></Link>
-          <p>{p.brand}</p>
-          {p.lowestPrice != null && <p>{p.currency} {p.lowestPrice} at {p.retailer}</p>}
-          <button onClick={() => add(p)}>Add to outfit</button>
+      <p className="mt-8 mb-3 text-sm text-soft">{data.total ? `${data.total} ${data.total === 1 ? 'product' : 'products'}` : 'No products match. Try fewer filters.'}</p>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-10 px-2.5 md:grid-cols-3 lg:grid-cols-4">
+        {data.items.map((p) => <article key={p.id} className="hung flex min-w-0 flex-col">
+          <Link to={`/product/${p.id}`} className="group block">
+            <Picture p={p} />
+            <h2 className="mt-3 line-clamp-2 text-lg leading-tight font-bold group-hover:underline">{p.title}</h2>
+          </Link>
+          <p className="text-sm text-soft">{p.brand}</p>
+          <div className="mt-auto pt-3">
+            {p.lowestPrice != null && <>
+              <span className="tag">{money(p.lowestPrice, p.currency)}</span>
+              <p className="mt-1 text-sm text-soft">at {p.retailer}</p>
+            </>}
+            <AddButton p={p} board={board} add={add} className="mt-3 w-full" />
+          </div>
         </article>)}
       </div>
-      <nav className="my-4 flex items-center gap-3">
-        <button disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button>
-        <span>Page {page} of {data.totalPages || 1}</span>
-        <button disabled={page >= data.totalPages} onClick={() => go(page + 1)}>Next</button>
-      </nav>
+      {data.totalPages > 1 && <nav className="mt-10 flex items-center justify-center gap-4" aria-label="Pages">
+        <button className="btn" disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button>
+        <span className="text-sm">Page {page} of {data.totalPages}</span>
+        <button className="btn" disabled={page >= data.totalPages} onClick={() => go(page + 1)}>Next</button>
+      </nav>}
     </>}
   </>;
 }
 
-function Product({ add }) {
+function Product({ board, add }) {
   const { id } = useParams();
   const { data: p, error } = useLoad(() => api.product(id), id);
   if (!p) return <Status error={error} />;
-  return <div className="grid gap-4 md:grid-cols-2">
-    <Picture p={p} />
-    <div><h1>{p.title}</h1><p>{p.brand}</p>
-      <button onClick={() => add(p)}>Add to outfit</button>
-      {p.offers.map((o) => <p key={o.id} className="my-3">
-        {o.currency} {o.price} at {o.retailer} · {o.inStock ? 'In stock' : 'Out of stock'} · Updated {new Date(o.updatedAt).toLocaleDateString()}{' '}
-        <a className="underline" href={api.buyUrl(o.id)} target="_blank" rel="noopener">Buy</a>
-      </p>)}
+  const best = p.offers.find((o) => o.inStock);
+  return <div className="grid gap-8 pt-8 md:grid-cols-[2fr_3fr]">
+    <div className="hung mx-2.5 self-start"><Picture p={p} /></div>
+    <div>
+      <h1 className="text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">{p.title}</h1>
+      <p className="mt-2 text-soft">{p.brand}</p>
+      <AddButton p={p} board={board} add={add} className="mt-5" />
+      <h2 className="mt-10 text-xl font-bold">Prices</h2>
+      {!p.offers.length && <p className="mt-2 text-soft">No store lists this yet.</p>}
+      <ul className="mt-3 divide-y divide-steel/30 rounded-lg bg-panel">
+        {p.offers.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+          <div className="grow">
+            <p className="font-semibold">{o.retailer}</p>
+            <p className="text-sm text-soft">{o.inStock ? 'In stock' : 'Out of stock'}, updated {new Date(o.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+            {o === best && p.offers.length > 1 && <p className="text-sm font-semibold text-cobalt">Lowest price in stock</p>}
+          </div>
+          <span className={o === best ? 'tag' : 'font-display text-lg font-bold'}>{money(o.price, o.currency)}</span>
+          <a className={`btn ${o === best ? 'btn-main' : ''}`} href={api.buyUrl(o.id)} target="_blank" rel="noopener">Buy<span className="sr-only"> at {o.retailer}</span></a>
+        </li>)}
+      </ul>
     </div>
   </div>;
 }
 
-function Outfits({ user, board, setBoard }) {
+function Outfits({ user, board, setBoard, signIn }) {
   const [version, setVersion] = useState(0);
   const [msg, setMsg] = useState('');
+  const [saving, setSaving] = useState(false);
   const { data, error } = useLoad(() => (user ? api.outfits() : Promise.resolve([])), `${user?.uid}${version}`);
   const move = (i, by) => {
     const items = [...board.items];
@@ -89,70 +153,103 @@ function Outfits({ user, board, setBoard }) {
   };
   const save = async (e) => {
     e.preventDefault();
+    setSaving(true); setMsg('');
     try {
       await api.saveOutfit(board.id, { name: board.name, productIds: board.items.map((p) => p.id) });
       setBoard({ name: '', items: [] }); setMsg('Outfit saved'); setVersion(version + 1);
     } catch (err) { setMsg(err.message); }
+    setSaving(false);
   };
+  const small = 'btn px-3 py-1';
   return <>
-    <h1>{board.id ? 'Edit outfit' : 'New outfit'}</h1>
-    {!board.items.length && <p>Add products from the shop.</p>}
-    <ol>{board.items.map((p, i) => <li key={p.id} className="my-2 flex flex-wrap items-center gap-2">
-      <span className="grow">{p.title}</span>
-      <button aria-label={`Move ${p.title} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
-      <button aria-label={`Move ${p.title} down`} disabled={i === board.items.length - 1} onClick={() => move(i, 1)}>↓</button>
-      <button onClick={() => setBoard({ ...board, items: board.items.filter((x) => x.id !== p.id) })}>Remove</button>
-    </li>)}</ol>
-    <form onSubmit={save} className="flex flex-wrap gap-2">
-      <input required maxLength="100" aria-label="Outfit name" placeholder="Outfit name" value={board.name} onChange={(e) => setBoard({ ...board, name: e.target.value })} />
-      <button disabled={!user || !board.items.length}>Save outfit</button>
-      {board.id && <button type="button" onClick={() => setBoard({ name: '', items: [] })}>Cancel</button>}
+    <h1 className="pt-8 text-4xl font-extrabold tracking-tight sm:text-5xl">{board.id ? 'Edit outfit' : 'New outfit'}</h1>
+    {!board.items.length
+      ? <div className="hung mx-2.5 mt-6"><p className="py-6 text-center text-soft">The rail is empty. <Link className="font-semibold text-cobalt underline" to="/">Pick something from the shop</Link>.</p></div>
+      : <ol className="mt-6 flex snap-x gap-5 overflow-x-auto px-2.5 pb-3">
+        {board.items.map((p, i) => <li key={p.id} className="hung settle w-40 shrink-0 snap-start">
+          <Picture p={p} />
+          <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-tight font-semibold">{p.title}</p>
+          <div className="mt-2 flex gap-1">
+            <button className={small} aria-label={`Move ${p.title} left`} disabled={!i} onClick={() => move(i, -1)}>←</button>
+            <button className={small} aria-label={`Move ${p.title} right`} disabled={i === board.items.length - 1} onClick={() => move(i, 1)}>→</button>
+            <button className={`${small} grow`} aria-label={`Remove ${p.title}`} onClick={() => setBoard({ ...board, items: board.items.filter((x) => x.id !== p.id) })}>Remove</button>
+          </div>
+        </li>)}
+      </ol>}
+    <form onSubmit={save} className="mt-6 flex max-w-xl flex-wrap gap-2">
+      <input required maxLength="100" className="field w-auto grow" aria-label="Outfit name" placeholder="Name this outfit" value={board.name} onChange={(e) => setBoard({ ...board, name: e.target.value })} />
+      <button className="btn btn-main" disabled={!user || !board.items.length || saving}>{saving ? 'Saving' : 'Save outfit'}</button>
+      {board.id && <button type="button" className="btn" onClick={() => setBoard({ name: '', items: [] })}>Cancel</button>}
     </form>
-    <p role="status">{msg}</p>
-    <h1>Saved outfits</h1>
-    {!user ? <p>Sign in to save and see outfits.</p> : !data ? <Status error={error} /> : data.map((o) =>
-      <p key={o.id} className="my-2">{o.name}: {o.items.map((i) => i.product.title).join(', ')}{' '}
-        <button onClick={() => setBoard({ id: o.id, name: o.name, items: o.items.map((i) => i.product) })}>Open and edit</button></p>)}
+    <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>
+
+    <h2 className="mt-12 text-2xl font-bold">Saved outfits</h2>
+    {!user ? <div className="mt-3"><p className="text-soft">Sign in to save outfits and see them again.</p><button className="btn mt-3" onClick={signIn}>Sign in with Google</button></div>
+      : !data ? <Status error={error} />
+      : !data.length ? <p className="mt-3 text-soft">Nothing saved yet.</p>
+      : <ul className="mt-4 grid gap-4 md:grid-cols-2">{data.map((o) => <li key={o.id} className="rounded-2xl border border-steel/40 p-4">
+        <div className="flex items-center gap-3">
+          <h3 className="min-w-0 grow truncate font-display text-lg font-bold">{o.name}</h3>
+          <button className={small} onClick={() => { setBoard({ id: o.id, name: o.name, items: o.items.map((i) => i.product) }); window.scrollTo(0, 0); }}>Edit</button>
+        </div>
+        <div className="mt-3 grid grid-cols-5 gap-2">
+          {o.items.map((i) => <Link key={i.productId} to={`/product/${i.productId}`} title={i.product.title} aria-label={i.product.title}>
+            <Picture p={i.product} className="aspect-square" />
+          </Link>)}
+        </div>
+      </li>)}</ul>}
   </>;
 }
 
-const Privacy = () => <>
-  <h1>Privacy</h1>
-  <p>Google sign-in gives us your name, email address and account ID, which we store to keep your outfits.</p>
-  <p>We record clicks on Buy links.</p>
-  <p>We may earn a commission when you buy through our links.</p>
-</>;
+const Privacy = () => <div className="max-w-xl pt-8">
+  <h1 className="text-4xl font-extrabold tracking-tight">Privacy</h1>
+  <p className="mt-4">Google sign-in gives us your name, email address and account ID, which we store to keep your outfits.</p>
+  <p className="mt-3">We record clicks on Buy links.</p>
+  <p className="mt-3">We may earn a commission when you buy through our links.</p>
+</div>;
 
 function App() {
   const [user, setUser] = useState(null);
   const [board, setBoard] = useState({ name: '', items: [] });
   const [note, setNote] = useState('');
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setBoard({ name: '', items: [] }); }), []);
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(''), 3500);
+    return () => clearTimeout(timer);
+  }, [note]);
   const add = (p) => {
-    if (board.items.some((x) => x.id === p.id)) return setNote('Already in your outfit');
     if (board.items.length >= 10) return setNote('An outfit holds up to 10 products');
     setBoard({ ...board, items: [...board.items, p] });
     setNote(`Added ${p.title}`);
   };
   const toggle = () => (user ? signOut(auth) : signInWithPopup(auth, new GoogleAuthProvider())).catch((e) => setNote(e.message));
+  const link = ({ isActive }) => `rounded-full px-3 py-2 text-sm font-semibold ${isActive ? 'bg-panel' : 'hover:underline'}`;
   return <HashRouter>
-    <div className="mx-auto max-w-5xl p-4">
-      <header className="flex flex-wrap items-center gap-4 border-b pb-3">
-        <strong className="grow text-xl">Outfit Rail</strong>
-        <nav className="flex gap-4"><Link to="/">Shop</Link><Link to="/outfits">Outfits ({board.items.length})</Link></nav>
-        <button onClick={toggle}>{user ? 'Sign out' : 'Sign in'}</button>
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+        <Link to="/" className="grow font-display text-2xl font-extrabold tracking-tight">Outfit Rail</Link>
+        <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto" aria-label="Main">
+          <NavLink to="/" end className={link}>Shop</NavLink>
+          <NavLink to="/outfits" className={link}>Outfits{board.items.length > 0 && <span className="ml-2 rounded-full bg-tag px-2 text-[#18213d]">{board.items.length}</span>}</NavLink>
+        </nav>
+        <button className="btn" onClick={toggle}>{user ? 'Sign out' : 'Sign in'}</button>
       </header>
-      <p className="text-sm">Demo products only. We may earn a commission from Buy links.</p>
-      <p role="status">{note}</p>
-      <main>
+      <main className="grow">
         <Routes>
-          <Route path="/" element={<Search add={add} />} />
-          <Route path="/product/:id" element={<Product add={add} />} />
-          <Route path="/outfits" element={<Outfits user={user} board={board} setBoard={setBoard} />} />
+          <Route path="/" element={<Search board={board} add={add} />} />
+          <Route path="/product/:id" element={<Product board={board} add={add} />} />
+          <Route path="/outfits" element={<Outfits user={user} board={board} setBoard={setBoard} signIn={toggle} />} />
           <Route path="/privacy" element={<Privacy />} />
         </Routes>
       </main>
-      <footer className="mt-8 border-t pt-3"><Link to="/privacy">Privacy and affiliate disclosure</Link></footer>
+      <footer className="mt-16 border-t border-steel/40 py-6 text-sm text-soft">
+        <p>These are demo products. We may earn a commission from Buy links.</p>
+        <Link className="underline" to="/privacy">Privacy and affiliate disclosure</Link>
+      </footer>
+    </div>
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 flex justify-center px-4">
+      {note && <p className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-wall">{note}</p>}
     </div>
   </HashRouter>;
 }

@@ -1,7 +1,64 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --color-wall: var(--wall);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-cobalt: var(--cobalt);
+  --color-steel: var(--steel);
+  --color-tag: #f5d547;
+}
+
+:root {
+  color-scheme: light dark;
+  --wall: #e8edf1;
+  --panel: #ffffff;
+  --ink: #18213d;
+  --soft: #55607c;
+  --cobalt: #2a45d1;
+  --steel: #8d98ac;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wall: #131a2e;
+    --panel: #1d2640;
+    --ink: #edf0f7;
+    --soft: #aab3ca;
+    --cobalt: #93a4ff;
+    --steel: #5c6887;
+  }
+}
+
 @layer base {
-  input, select, button { @apply rounded border border-slate-500 px-3 py-2; }
-  button { @apply cursor-pointer disabled:opacity-40; }
-  h1 { @apply my-3 text-2xl font-bold; }
-  :root { color-scheme: light dark; }
+  body { @apply bg-wall text-ink font-sans antialiased; }
+  h1, h2 { @apply font-display; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+}
+
+@layer components {
+  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-full border border-ink px-4 py-2 text-sm font-semibold transition-colors hover:bg-ink hover:text-wall disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink; }
+  .btn-main { @apply border-cobalt bg-cobalt text-wall hover:border-ink disabled:hover:bg-cobalt disabled:hover:text-wall; }
+  .field { @apply w-full min-w-0 rounded-lg border border-steel/60 bg-panel px-3 py-2 text-sm; }
+
+  /* The rail: a steel bar that each garment hangs from */
+  .hung { @apply relative pt-7; }
+  .hung::before { content: ""; @apply absolute top-1.5 h-1 bg-steel; left: -0.625rem; right: -0.625rem; }
+  .hung::after {
+    content: ""; position: absolute; top: 0; left: calc(50% - 8px); width: 16px; height: 28px;
+    background: var(--ink);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 28'%3E%3Cpath d='M8 28V16c0-3 5-3 5-8a5 5 0 0 0-10 0' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  /* A swing tag, with its punched hole */
+  .tag { @apply inline-flex items-center gap-2 bg-tag py-1 pr-3 pl-6 font-display text-lg font-bold; color: #18213d; clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%); }
+  .tag::before { content: ""; position: absolute; left: 10px; width: 6px; height: 6px; border-radius: 99px; background: var(--wall); }
+  .tag { position: relative; }
+}
+
+@keyframes settle { from { transform: rotate(3deg); } 50% { transform: rotate(-1.5deg); } to { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .settle { animation: settle .6s ease-out; transform-origin: top center; }
 }
